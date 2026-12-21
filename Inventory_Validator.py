@@ -34,9 +34,9 @@ LOGSOURCE_COLUMN    = 'log source name'
 IP_COLUMN           = 'IP'
 IN_QRADAR_COLUMN    = 'In Qradar?'
 
-QRADAR_HOST         = 'https://your-qradar-host'
-QRADAR_USERNAME     = 'your-username'
-QRADAR_PASSWORD     = 'your-password'
+QRADAR_HOST     = os.environ.get('QRADAR_HOST',     'https://your-qradar-host')
+QRADAR_USERNAME = os.environ.get('QRADAR_USERNAME', 'your-username')
+QRADAR_PASSWORD = os.environ.get('QRADAR_PASSWORD', 'your-password')
 VERIFY_SSL          = False
 
 DRAFT_OUTPUT_PATH        = os.path.join(os.path.dirname(INPUT_EXCEL_PATH), 'inactive_and_errors.xlsx')
