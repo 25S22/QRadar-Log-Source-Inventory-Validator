@@ -1,0 +1,11 @@
+__pycache__/
+venv/
+.env
+*.xlsx
+*.csv
+*.log
+*.lock
+signoff_data.json
+manual_signoff_*.html
+rule_notes_overlay.json
+.rule_effectiveness_state.json
