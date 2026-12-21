@@ -1,516 +1,132 @@
-# QRadar Log Source Inventory Validator 🔍
+# QRadar SOC Toolkit
 
-[![Python 3.6+](https://img.shields.io/badge/python-3.6+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![QRadar API](https://img.shields.io/badge/QRadar-API%20v14.0-red.svg)](https://www.ibm.com/docs/en/qradar-common?topic=overview-qradar-api)
+Python scripts that automate routine IBM QRadar SIEM checks: log source inventory validation, onboarding sign-offs, rule effectiveness audits and application log verification.
 
-> **Automated QRadar log source inventory validation and health monitoring tool**
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 
-A comprehensive Python script that validates log source inventories against live QRadar deployments, identifying inactive sources, configuration issues, and generating actionable reports for security operations teams.
+None of the scripts changes QRadar configuration. They read through the REST API, run searches and generate reports, then write results to local files and Outlook.
 
-## 📋 Table of Contents
+## Scripts
 
-- [Overview](#overview)
-- [Features](#features)
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [Quick Start](#quick-start)
-- [Configuration](#configuration)
-- [Usage](#usage)
-- [API Endpoints](#api-endpoints)
-- [Output Files](#output-files)
-- [Customization](#customization)
-- [Troubleshooting](#troubleshooting)
-- [Contributing](#contributing)
-- [License](#license)
+| Script | What it does | Runs on |
+|---|---|---|
+| `Inventory_Validator.py` | Checks an Excel inventory against QRadar log sources and reports silent, missing or disabled ones | Windows + Outlook |
+| `Signoff_Latest.py` | Reads sign-off request emails, checks each host and prepares a reply | Windows + Outlook |
+| `SignOff_Manual.py` | Same host check for hostnames you type in | Windows + Outlook |
+| `Signoff-Dashboard.py` | Local web dashboard for sign-off history | Any OS |
+| `rules.py` | Compares rule activity over 1, 3 and 6 months using offense history | Windows + Outlook |
+| `RuleTracker.py` | Reports dead and under-investigation rules using Use Case Manager data | Windows + Outlook |
+| `qradar_rule_lookup.py` | Fills offense details into a spreadsheet of rule IDs | Any OS |
+| `Logpull.py` | Checks that an application's expected events from EKS are reaching QRadar | Any OS |
 
-## 🎯 Overview
+## Setup
 
-### What This Tool Does
+Requirements:
 
-The **QRadar Log Source Inventory Validator** automates the critical process of validating log source inventories against live QRadar environments. It cross-references documented log sources from Excel spreadsheets with real-time QRadar API data to provide comprehensive operational status reports.
+- Python 3.9 or later
+- Network access to the QRadar console and an account allowed to read the APIs each script uses
+- Desktop Outlook on Windows, for the scripts marked above
+- The Use Case Manager app, for `RuleTracker.py`
 
-### Why Use This Tool?
-
-- **🔍 Inventory Auditing**: Automatically verify that documented log sources are actually configured and operational
-- **📊 Health Monitoring**: Identify inactive or problematic log sources before they impact security monitoring
-- **📈 Compliance Reporting**: Generate audit-ready reports showing log source operational status
-- **⚡ Operational Efficiency**: Reduce manual verification time from hours to minutes
-- **📧 Automated Alerting**: Generate email reports for stakeholders when issues are detected
-
-### Business Impact
-
-- **Security Operations**: Ensure complete visibility into your environment
-- **Compliance**: Demonstrate active monitoring of security infrastructure
-- **Cost Optimization**: Identify and remediate underutilized log sources
-- **Risk Management**: Proactively address monitoring gaps
-
-## ✨ Features
-
-### Core Functionality
-- ✅ **Dual Lookup Strategy**: Name-based and IP-based log source identification
-- ✅ **Activity Analysis**: Configurable thresholds for determining log source health
-- ✅ **Comprehensive Reporting**: Multiple output formats for different stakeholders
-- ✅ **Error Handling**: Robust error detection and reporting
-- ✅ **Batch Processing**: Handle multiple Excel sheets and large inventories
-- ✅ **Email Integration**: Automated Outlook draft generation
-
-### Advanced Features
-- 🔐 **Secure Authentication**: Support for various QRadar authentication methods
-- 📅 **Timestamp Validation**: Intelligent handling of QRadar timestamp formats
-- 🔄 **Retry Logic**: Automatic retry mechanism for API failures
-- 📊 **Progress Tracking**: Real-time progress indicators and statistics
-- 🎨 **Customizable Outputs**: Flexible report generation and formatting
-
-## 🛠 Prerequisites
-
-### System Requirements
-- **Python**: 3.6 or higher
-- **Operating System**: Windows (for Outlook integration), Linux/macOS (core functionality)
-- **Memory**: Minimum 512MB RAM (2GB+ recommended for large inventories)
-- **Network**: Direct access to QRadar management interface
-
-### QRadar Requirements
-- **QRadar Version**: 7.3.0 or higher
-- **API Access**: Valid user account with API permissions
-- **Network Access**: HTTPS connectivity to QRadar console
-- **Permissions**: Read access to log source management APIs
-
-### Microsoft Outlook (Optional)
-- **Version**: Outlook 2016 or higher
-- **Purpose**: Automated email draft generation
-- **Note**: Script functions without Outlook, but email features will be disabled
-
-## 📦 Installation
-
-### 1. Clone the Repository
 ```bash
-git clone https://github.com/yourusername/qradar-inventory-validator.git
-cd qradar-inventory-validator
-```
-
-### 2. Install Dependencies
-```bash
+git clone https://github.com/25S22/QRadar-Log-Source-Inventory-Validator.git
+cd QRadar-Log-Source-Inventory-Validator
 pip install -r requirements.txt
 ```
 
-**Or install manually:**
+## Configuration
+
+Each QRadar script has a configuration block near the top.
+
+`Inventory_Validator.py`, `Signoff_Latest.py`, `SignOff_Manual.py` and `qradar_rule_lookup.py` read credentials from environment variables:
+
+```powershell
+$env:QRADAR_HOST     = "https://qradar.example.com"
+$env:QRADAR_USERNAME = "api-user"
+$env:QRADAR_PASSWORD = "..."
+```
+
+`qradar_rule_lookup.py` also accepts `QRADAR_SEC_TOKEN` in place of a username and password.
+
+For `rules.py`, `RuleTracker.py` and `Logpull.py`, edit the values in the file. Do not commit real credentials.
+
+> **TLS:** `VERIFY_SSL` is `False` by default. Set it to `True` wherever your console has a trusted certificate.
+
+## Usage
+
+### Log source inventory validation
+
 ```bash
-pip install pandas requests urllib3 pywin32 numpy openpyxl
+python Inventory_Validator.py
 ```
 
-### 3. Verify Installation
+Set `INPUT_EXCEL_PATH` and `SHEETS_TO_PROCESS` (`['all']` for every sheet). Each sheet needs these columns:
+
+| In Qradar? | log source name | IP |
+|---|---|---|
+| Yes | example-server-01 | 192.0.2.10 |
+| Pending-Maintenance | example-server-02 | 192.0.2.11 |
+
+- Only rows marked `Yes` or `Pending-Maintenance` are checked. A maintenance host that is sending events again is flagged.
+- Lookup is by name first, then by IP.
+- A source is inactive after `ACTIVITY_THRESHOLD_DAYS` (default 7) without events. A time written in the QRadar log source group name or description, such as `SLA: 24 hours`, overrides it.
+- **Results are written back into your input workbook**, so keep a copy. Problem rows also go to `inactive_and_errors.xlsx`, with an Outlook draft summary.
+
+> **Check before use:** a row that is not found is marked `Inferred` (counted as active in charts) if its name contains `AP` or `FW`. This rule reflects one environment's wireless controller and FortiGate setup. It is case-sensitive and also matches names such as `SAP-01`. Change or remove it in the script if it does not apply to you.
+
+### Sign-off automation
+
 ```bash
-python qradar_log_source_checker.py --help
+python Signoff_Latest.py --selftest   # test subject parsing without Outlook or QRadar
+python Signoff_Latest.py              # process sign-off emails
+python SignOff_Manual.py              # enter hostnames by hand
+python Signoff-Dashboard.py           # open the dashboard (localhost only)
 ```
 
-## 🚀 Quick Start
+A request subject looks like `Security Signoff | SRV01 | SRV02`. Each result is tagged Active, Partial or Not Found and recorded in `signoff_data.json`, which the dashboard reads.
 
-### 1. Prepare Your Excel File
-Create an Excel file with the following structure:
+Before the first run, set your email address, escalation recipients, `TRIGGER_DL`, `SIGNOFF_FOLDER_NAME` (default `SIEM Signoffs`) and `OS_TYPE_GROUPS`.
 
-| log source name | IP | Additional Columns |
-|----------------|----|--------------------|
-| firewall-01 | 192.168.1.100 | ... |
-| server-web-01 | 10.0.1.50 | ... |
-| switch-core | 172.16.1.1 | ... |
+Replies are saved as drafts by default. Automatic sending applies only to fully Active results, and needs `AUTO_SEND_ON_ACTIVE = True` and `AUTO_SEND_DRY_RUN = False`.
 
-### 2. Configure the Script
-Edit the configuration section in `qradar_log_source_checker.py`:
+### Rule auditing
 
-```python
-# ─── CONFIGURATION ─────────────────────────────────────────────────────────────
-INPUT_EXCEL_PATH = r'C:\path\to\your\inventory.xlsx'
-SHEETS_TO_PROCESS = ['Sheet1']  # or ['all'] for all sheets
-LOGSOURCE_COLUMN = 'log source name'
-IP_COLUMN = 'IP'
-QRADAR_HOST = 'https://your-qradar-host'
-QRADAR_USERNAME = 'your-username'
-QRADAR_PASSWORD = 'your-password'
-ACTIVITY_THRESHOLD_DAYS = 7  # Consider inactive if no events in X days
-```
+| You want | Use |
+|---|---|
+| Trends across 1, 3 and 6 months | `rules.py` |
+| Dead rules independent of offense retention | `RuleTracker.py` |
+| Offense details for a specific list of rules | `qradar_rule_lookup.py` |
 
-### 3. Run the Script
+**`rules.py`** classifies enabled rules as Dead, Recently Silent, Highly Active or Active, and produces an Excel workbook and an Outlook draft. Set `OUTPUT_DIR` first. Results are only as complete as your offense retention: if QRadar keeps less than six months, rules can look dead when they are not.
+
+**`RuleTracker.py`** needs `OUTPUT_DIR`, `UCM_APP_ID` and, ideally, `UCM_AUTH_TOKEN`. Run once with `UCM_DEBUG = True` to confirm the response format for your Use Case Manager version. If `TRACKER_EXCEL_PATH` is set, it can update the tracker's "triggered" column, taking a backup first.
+
+**`qradar_rule_lookup.py`** reads a `Rule ID` column (numeric ID or UUID):
+
 ```bash
-python qradar_log_source_checker.py
+python qradar_rule_lookup.py rules.xlsx --days 180 --dry-run
 ```
 
-### 4. Review Results
-- **Console Output**: Real-time progress and statistics
-- **Updated Excel**: Original file with new status columns
-- **Filtered Report**: `inactive_and_errors.xlsx` with issues only
-- **Email Draft**: Automatically generated Outlook draft (if available)
+Remove `--dry-run` to save. A backup is made by default.
 
-## ⚙️ Configuration
+### EKS application log check
 
-### Basic Configuration
-
-#### File and Path Settings
-```python
-# Primary input file
-INPUT_EXCEL_PATH = r'C:\path\to\your\input.xlsx'
-
-# Sheets to process
-SHEETS_TO_PROCESS = ['Sheet1', 'Sheet2']  # Specific sheets
-SHEETS_TO_PROCESS = ['all']              # All sheets
-
-# Column mapping
-LOGSOURCE_COLUMN = 'log source name'  # Excel column with log source names
-IP_COLUMN = 'IP'                      # Excel column with IP addresses
-```
-
-#### QRadar Connection
-```python
-# QRadar server details
-QRADAR_HOST = 'https://your-qradar-host'
-QRADAR_USERNAME = 'your-username'
-QRADAR_PASSWORD = 'your-password'
-VERIFY_SSL = False  # Set to True for production environments
-```
-
-### Advanced Configuration
-
-#### Activity Monitoring
-```python
-# Activity threshold configuration
-ACTIVITY_THRESHOLD_DAYS = 7  # Days to consider log source inactive
-
-# Recommended values:
-# - Critical systems: 1-2 days
-# - Standard monitoring: 7 days  
-# - Legacy systems: 14-30 days
-```
-
-#### Performance Tuning
-```python
-# Request timeout and retry settings
-REQUEST_TIMEOUT = 30          # API request timeout (seconds)
-MAX_SEARCH_RETRIES = 20       # Maximum retry attempts
-SEARCH_RETRY_DELAY = 3        # Delay between retries (seconds)
-
-# Timestamp validation range
-MIN_TIMESTAMP = 0             # Unix epoch start
-MAX_TIMESTAMP = 2147483647    # 32-bit system limit
-```
-
-## 📖 Usage
-
-### Command Line Execution
 ```bash
-# Basic execution
-python qradar_log_source_checker.py
-
-# With custom configuration (modify script)
-python qradar_log_source_checker.py
+python Logpull.py
 ```
 
-### Execution Flow
+Set `LOG_SOURCE_NAME_PATTERN`, `TIME_RANGE_DAYS` and `VALIDATION_CASES`. The script asks for an application name and writes one worksheet per validation case to `qradar_eks_app_validation_report.xlsx`.
 
-1. **🔗 Connection Test**: Validates QRadar connectivity and authentication
-2. **📖 Excel Processing**: Reads and validates input Excel file
-3. **🔍 Log Source Lookup**: Performs API calls for each log source
-4. **📊 Status Analysis**: Determines activity status and health
-5. **💾 Report Generation**: Creates updated Excel and filtered reports
-6. **📧 Email Creation**: Generates Outlook draft with results
+## Troubleshooting
 
-### Monitoring Progress
+| Problem | What to check |
+|---|---|
+| Authentication fails | Credentials, account permissions, lockout or expiry |
+| Certificate error | Trust the console's CA, or set `VERIFY_SSL = False` for testing |
+| Unexpected 4xx errors | Whether your QRadar release supports the API version the script sends |
+| Outlook errors | Outlook is installed and open, and matches Python's 32/64-bit build |
+| Sheet skipped | Column headers match the ones listed above |
 
-The script provides detailed console output:
+## Data handling
 
-```
-🚀 Starting QRadar Log Source Checker (Enhanced Version)...
-🔗 Testing QRadar connection...
-✅ QRadar connection successful!
-📖 Reading Excel file: C:\inventory.xlsx
-📋 Processing sheet: Sheet1
-[1/100] Processing row 1
-   🔍 Lookup by name: 'firewall-01'
-   📊 Last Event: 2023-12-01 15:30:25 | Status: Active | Enabled: Yes
-✅ Sheet Sheet1 completed: 95/100 log sources found
-```
-
-## 🔌 API Endpoints
-
-### QRadar REST API Integration
-
-#### 1. Connection Testing
-```http
-GET /api/help/versions
-```
-- **Purpose**: Validate connectivity and authentication
-- **Headers**: `Accept: application/json`, `Version: 14.0`
-- **Response**: QRadar version information
-
-#### 2. Log Source Management
-```http
-GET /api/config/event_sources/log_source_management/log_sources
-```
-- **Purpose**: Retrieve log source configuration and status
-- **Parameters**: 
-  - `filter=name="log_source_name"` (name-based lookup)
-  - `filter=ip_address="192.168.1.100"` (IP-based lookup)
-- **Response**: Complete log source details including:
-  - `id`: QRadar log source ID
-  - `name`: Log source name
-  - `enabled`: Configuration status
-  - `last_event_time`: Last event timestamp (milliseconds)
-  - `ip_address`: Configured IP address
-
-### API Response Handling
-
-#### Successful Response
-```json
-{
-  "id": 123,
-  "name": "firewall-01",
-  "enabled": true,
-  "last_event_time": 1701436825000,
-  "ip_address": "192.168.1.100"
-}
-```
-
-#### Error Handling
-- **401 Unauthorized**: Invalid credentials
-- **404 Not Found**: Log source doesn't exist
-- **500 Internal Server Error**: QRadar system error
-- **Timeout**: Network connectivity issues
-
-## 📄 Output Files
-
-### 1. Updated Excel File
-**Location**: Same as input file  
-**Content**: Original data plus new columns:
-
-| Original Columns | status | qradar_id | enabled | last_seen | activity_status | days_since_last_event |
-|------------------|--------|-----------|---------|-----------|-----------------|----------------------|
-| ... | Found | 123 | Yes | 2023-12-01 15:30:25 | Active | 2 |
-
-### 2. Filtered Report (`inactive_and_errors.xlsx`)
-**Location**: Same directory as input file  
-**Content**: Only problematic log sources:
-- Inactive sources (no events within threshold)
-- API errors (configuration issues)
-- Not found sources (missing from QRadar)
-
-### 3. Email Draft
-**Platform**: Microsoft Outlook  
-**Content**: Executive summary with statistics:
-```
-Subject: QRadar Log Source Status Report - 15 Issues Found
-
-Hello,
-
-Attached is the QRadar log source status report.
-
-Summary:
-- Total flagged log sources: 15
-- Inactive/No Activity: 8
-- API Errors: 2
-- Not Found: 5
-
-Please review the attached Excel file for detailed information.
-```
-
-## 🎛 Customization
-
-### Custom Column Names
-If your Excel file uses different column names:
-
-```python
-# Modify these variables to match your Excel structure
-LOGSOURCE_COLUMN = 'Device Name'      # Instead of 'log source name'
-IP_COLUMN = 'Management IP'           # Instead of 'IP'
-```
-
-### Custom Activity Thresholds
-```python
-# Different thresholds for different environments
-ACTIVITY_THRESHOLD_DAYS = 1   # Critical systems
-ACTIVITY_THRESHOLD_DAYS = 7   # Standard systems
-ACTIVITY_THRESHOLD_DAYS = 30  # Legacy systems
-```
-
-### Custom Report Filtering
-Modify the `filter_and_email` function to customize what gets flagged:
-
-```python
-def filter_and_email(df_dict, draft_path):
-    # Add custom filtering logic here
-    # Example: Only flag sources with 0 events
-    mask_no_events = df['activity_status'] == 'No Activity'
-    
-    # Example: Custom threshold per log source type
-    for idx, row in df.iterrows():
-        if 'critical' in row['log source name'].lower():
-            custom_threshold = 1  # 1 day for critical systems
-        else:
-            custom_threshold = ACTIVITY_THRESHOLD_DAYS
-```
-
-### Environment-Specific Configuration
-```python
-# Development environment
-if 'dev' in QRADAR_HOST.lower():
-    ACTIVITY_THRESHOLD_DAYS = 30
-    VERIFY_SSL = False
-    
-# Production environment
-if 'prod' in QRADAR_HOST.lower():
-    ACTIVITY_THRESHOLD_DAYS = 7
-    VERIFY_SSL = True
-```
-
-## 🔧 Troubleshooting
-
-### Common Issues and Solutions
-
-#### Connection Problems
-```bash
-❌ Connection error! Check QRadar host URL.
-```
-**Solutions**:
-- Verify `QRADAR_HOST` URL is correct
-- Check network connectivity: `ping your-qradar-host`
-- Ensure firewall rules allow HTTPS traffic
-- Confirm QRadar management interface is accessible
-
-#### Authentication Issues
-```bash
-❌ Authentication failed! Check username/password.
-```
-**Solutions**:
-- Verify credentials are correct
-- Check if account has API access permissions
-- Ensure account is not locked or expired
-- Test login via QRadar web interface
-
-#### SSL Certificate Problems
-```bash
-❌ SSL Certificate verification failed
-```
-**Solutions**:
-- Set `VERIFY_SSL = False` for self-signed certificates
-- Install proper SSL certificates on QRadar
-- Use IP address instead of hostname if DNS issues exist
-
-#### Excel File Issues
-```bash
-❌ Missing columns in Sheet1: ['log source name']
-```
-**Solutions**:
-- Verify column names match exactly (case-sensitive)
-- Check for extra spaces in column headers
-- Ensure Excel file is not corrupted
-- Verify sheet names are correct
-
-#### Performance Issues
-```bash
-# Slow processing or timeouts
-```
-**Solutions**:
-- Increase `REQUEST_TIMEOUT` for slow networks
-- Reduce `MAX_SEARCH_RETRIES` for faster failure detection
-- Process smaller batches of log sources
-- Check QRadar system performance
-
-### Debug Mode
-Enable verbose logging by modifying the script:
-
-```python
-import logging
-logging.basicConfig(level=logging.DEBUG)
-
-# Add debug prints in functions
-def get_log_source_details(qradar_host, username, password, identifier, is_ip=False):
-    print(f"DEBUG: Looking up {identifier} (IP: {is_ip})")
-    # ... rest of function
-```
-
-### Log File Analysis
-Monitor QRadar logs for API access:
-```bash
-# On QRadar system
-tail -f /var/log/qradar.log | grep -i api
-```
-
-## 🤝 Contributing
-
-### Development Setup
-```bash
-# Clone repository
-git clone https://github.com/yourusername/qradar-inventory-validator.git
-cd qradar-inventory-validator
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # Linux/macOS
-# or
-venv\Scripts\activate     # Windows
-
-# Install development dependencies
-pip install -r requirements-dev.txt
-```
-
-### Code Style
-- Follow PEP 8 guidelines
-- Use type hints where appropriate
-- Add docstrings for all functions
-- Include error handling for all API calls
-
-### Testing
-```bash
-# Run unit tests
-python -m pytest tests/
-
-# Run integration tests (requires QRadar access)
-python -m pytest tests/integration/
-```
-
-### Pull Request Process
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/new-feature`
-3. Make your changes and add tests
-4. Ensure all tests pass
-5. Submit a pull request with detailed description
-
-## 📊 Performance Metrics
-
-### Typical Performance
-- **Small inventories** (< 100 sources): 2-5 minutes
-- **Medium inventories** (100-500 sources): 10-30 minutes
-- **Large inventories** (> 500 sources): 30+ minutes
-
-### Optimization Tips
-- Process during off-peak hours
-- Use dedicated service account with minimal permissions
-- Implement connection pooling for large inventories
-- Consider parallel processing for very large datasets
-
-## 📚 Additional Resources
-
-### QRadar API Documentation
-- [IBM QRadar API Guide](https://www.ibm.com/docs/en/qradar-common?topic=overview-qradar-api)
-- [QRadar REST API Reference](https://www.ibm.com/docs/en/qradar-common?topic=api-rest-api-overview)
-
-### Python Libraries
-- [Pandas Documentation](https://pandas.pydata.org/docs/)
-- [Requests Library](https://requests.readthedocs.io/)
-- [OpenPyXL Documentation](https://openpyxl.readthedocs.io/)
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- IBM QRadar development team for comprehensive API documentation
-- Python community for excellent libraries
-- Security operations teams who provided requirements and feedback
-
----
-
-**⭐ Star this repository if it helps you maintain your QRadar environment!**
-
-**🐛 Found a bug? Please [open an issue](https://github.com/yourusername/qradar-inventory-validator/issues)**
-
-**💡 Have a feature request? [Start a discussion](https://github.com/yourusername/qradar-inventory-validator/discussions)**
+Reports, logs and `signoff_data.json` can contain hostnames, IP addresses and email details. Keep them out of version control; the included `.gitignore` covers the common ones.
