@@ -1,0 +1,9 @@
+requests
+urllib3
+pandas
+numpy
+openpyxl
+matplotlib
+XlsxWriter
+pywin32; sys_platform == "win32"
+tzdata; sys_platform == "win32"
